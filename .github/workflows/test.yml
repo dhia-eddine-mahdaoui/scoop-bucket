@@ -1,0 +1,30 @@
+# Installs every package with Scoop on a clean Windows runner and checks the program is there.
+name: Test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [devicedeck, maildeck, shortlist]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Scoop
+        shell: pwsh
+        run: |
+          Invoke-RestMethod get.scoop.sh -OutFile install.ps1
+          ./install.ps1 -RunAsAdmin
+          "$HOME\scoop\shims" >> $env:GITHUB_PATH
+      - name: Install the package
+        shell: pwsh
+        run: |
+          $m = "bucket/${{ matrix.app }}.json"
+          scoop install "$PWD/$m"
+          $dir = scoop prefix ${{ matrix.app }}
+          Get-ChildItem $dir | Format-Table Name, Length
+          $exe = Join-Path $dir (Get-Content $m -Raw | ConvertFrom-Json).bin
+          if (-not (Test-Path $exe)) { throw "$exe is missing" }
+          scoop uninstall ${{ matrix.app }}
